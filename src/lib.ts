@@ -1,10 +1,9 @@
 /// <reference types="vite/client" />
 import {initializeApp} from 'firebase/app';import {getAuth} from 'firebase/auth';
-import {getFirestore,collection,doc,onSnapshot} from 'firebase/firestore';import {getStorage} from 'firebase/storage';
-import {useEffect,useState} from 'react';
+import {getFirestore,collection,doc,onSnapshot} from 'firebase/firestore';import {useEffect,useState} from 'react';
 const e=import.meta.env;
 const app=e.VITE_FB_API_KEY?initializeApp({apiKey:e.VITE_FB_API_KEY,authDomain:e.VITE_FB_AUTH_DOMAIN,projectId:e.VITE_FB_PROJECT_ID,storageBucket:e.VITE_FB_STORAGE_BUCKET,appId:e.VITE_FB_APP_ID}):null;
-export const fb=app?{auth:getAuth(app),db:getFirestore(app),storage:getStorage(app)}:null;
+export const fb=app?{auth:getAuth(app),db:getFirestore(app)}:null;
 export type Platform='android'|'pc-setup'|'pc-portable';
 export type Release={id:string;platform:Platform;version:string;date:string;notes:string;requirements:string;fileName:string;size:number;url:string;path:string};
 export type Media={id:string;type:'screenshot'|'promo'|'video';caption:string;url:string;path:string;at:number};
@@ -18,3 +17,13 @@ export function useCol<T>(name:string):T[]|null{const[d,setD]=useState<T[]|null>
  useEffect(()=>{if(!fb){setD([]);return}return onSnapshot(collection(fb.db,name),s=>setD(s.docs.map(x=>({id:x.id,...x.data()}) as T)),()=>setD([]))},[name]);return d}
 export function useContent():Content{const[c,setC]=useState<Content>({});
  useEffect(()=>{if(!fb)return;return onSnapshot(doc(fb.db,'site','content'),s=>setC((s.data()||{}) as Content),()=>{})},[]);return c}
+
+export async function checkAsset(link:string){
+  const m=link.match(/^https:\/\/github\.com\/([^/]+)\/([^/]+)\/releases\/download\/([^/]+)\/([^/?#]+)$/);
+  if(!m)throw new Error('Use a GitHub release file link: https://github.com/OWNER/REPO/releases/download/TAG/FILE');
+  const[,o,r,tag,file]=m;const res=await fetch(`https://api.github.com/repos/${o}/${r}/releases/tags/${tag}`);
+  if(!res.ok)throw new Error(res.status===404?'Release not found. It must be published (not a draft) in a public repo.':'GitHub check failed ('+res.status+'). Try again later.');
+  const j=await res.json() as {assets:{name:string;size:number;browser_download_url:string}[]};
+  const a=j.assets.find(x=>x.name===decodeURIComponent(file));
+  if(!a)throw new Error('That file is not attached to the release.');
+  return{name:a.name,size:a.size,url:a.browser_download_url}}

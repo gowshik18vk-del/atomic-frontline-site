@@ -1,26 +1,17 @@
-# Atomic Frontline official site
+# Atomic Frontline official site (free setup)
 
-React + TypeScript + Vite + Tailwind 4 + Firebase (Auth, Firestore, Storage).
+React + TypeScript + Vite + Tailwind 4. Firebase Spark plan (free): Auth + Firestore. Game files are hosted on GitHub Releases (free, up to 2 GB per file).
 
-## Setup (one time)
-1. Firebase console: create a project. Enable **Authentication > Email/Password**, **Firestore** and **Storage**.
-2. Project settings > Your apps > Web app. Copy the config values into `.env` (see `.env.example`).
-3. Authentication > Users: add your admin email and password. Copy that user's **UID**.
-4. Firestore: create collection `admins`, document ID = that UID (any field, e.g. `role: "admin"`).
-5. Publish `firestore.rules` and `storage.rules` (Rules tabs in the console, or `firebase deploy --only firestore:rules,storage`).
-6. `npm install`, then `npm run dev`. Open `/#/admin`, sign in.
+## Setup
+1. Firebase: create a project. Enable Authentication > Email/Password and add your admin user. Create Firestore (locked mode), then publish `firestore.rules`.
+2. Firestore: collection `admins`, document ID = your admin user's UID, field `role` = `admin`.
+3. Project settings > add a Web app > copy the values into `.env` (see `.env.example`).
+4. `npm install`, `npm run dev`, open `/#/admin`.
 
-## Upload your builds
-Admin > Publish a release. Upload `Atomic_Frontline_Setup_1_0_0.exe` as **Windows installer** and `Atomic_Frontline-1_0_0-Portable.exe` as **Windows portable**, version 1.0.0.
-File size is read from the file itself. Expected: 215,647,747 bytes (205.7 MB) and 203,783,996 bytes (194.3 MB).
-SHA-256 for checking your uploads:
-- Setup: 595d9370dd571be1f3cbf2eb6d3a9bc547ebc4be52e2c926519eafd7c1a7ed09
-- Portable: f7c14be907c8429050387f6d8a91629506d762f09978b8ca5d1e30245a4786d9
+## Publishing a build
+1. GitHub repo > Releases > Draft a new release. Tag `v1.0.0`. Drag in the .exe/.apk files. Publish release (the repo must be public).
+2. Right-click each attached file > Copy link address.
+3. Admin > Publish a release > paste the link. The site checks the file with GitHub and stores its real name and size.
 
 ## Security
-Public can read. Only users listed in `admins/{uid}` can write to Firestore or Storage; enforced by the rules, not by hidden buttons. The `admins` collection cannot be written from the client. Firebase web config values are not secrets.
-
-## Notes
-- Storage on current Firebase plans needs the Blaze (pay-as-you-go) plan.
-- Windows SmartScreen may warn on unsigned .exe files. Code signing fixes that.
-- Deploy `dist/` (`npm run build`) to Firebase Hosting, Netlify or Vercel.
+Public can read. Only users listed in `admins/{uid}` can write to Firestore, enforced by `firestore.rules`.

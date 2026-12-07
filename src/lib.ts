@@ -1,0 +1,20 @@
+/// <reference types="vite/client" />
+import {initializeApp} from 'firebase/app';import {getAuth} from 'firebase/auth';
+import {getFirestore,collection,doc,onSnapshot} from 'firebase/firestore';import {getStorage} from 'firebase/storage';
+import {useEffect,useState} from 'react';
+const e=import.meta.env;
+const app=e.VITE_FB_API_KEY?initializeApp({apiKey:e.VITE_FB_API_KEY,authDomain:e.VITE_FB_AUTH_DOMAIN,projectId:e.VITE_FB_PROJECT_ID,storageBucket:e.VITE_FB_STORAGE_BUCKET,appId:e.VITE_FB_APP_ID}):null;
+export const fb=app?{auth:getAuth(app),db:getFirestore(app),storage:getStorage(app)}:null;
+export type Platform='android'|'pc-setup'|'pc-portable';
+export type Release={id:string;platform:Platform;version:string;date:string;notes:string;requirements:string;fileName:string;size:number;url:string;path:string};
+export type Media={id:string;type:'screenshot'|'promo'|'video';caption:string;url:string;path:string;at:number};
+export type Content={tagline?:string;about?:string;features?:string;socials?:string;heroUrl?:string;heroPath?:string};
+export const PLATFORM_LABEL:Record<Platform,string>={android:'Android APK','pc-setup':'Windows installer','pc-portable':'Windows portable'};
+export const fmtSize=(b:number)=>b>=1073741824?(b/1073741824).toFixed(2)+' GB':(b/1048576).toFixed(1)+' MB';
+export const fmtDate=(d:string)=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+export const lines=(s='')=>s.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(p=>p[0]);
+export const latest=(rs:Release[],p:Platform)=>rs.filter(r=>r.platform===p).sort((a,b)=>b.date.localeCompare(a.date)||b.version.localeCompare(a.version))[0];
+export function useCol<T>(name:string):T[]|null{const[d,setD]=useState<T[]|null>(null);
+ useEffect(()=>{if(!fb){setD([]);return}return onSnapshot(collection(fb.db,name),s=>setD(s.docs.map(x=>({id:x.id,...x.data()}) as T)),()=>setD([]))},[name]);return d}
+export function useContent():Content{const[c,setC]=useState<Content>({});
+ useEffect(()=>{if(!fb)return;return onSnapshot(doc(fb.db,'site','content'),s=>setC((s.data()||{}) as Content),()=>{})},[]);return c}

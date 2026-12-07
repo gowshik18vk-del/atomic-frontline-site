@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@theme{--color-ink:#101114;--color-panel:#181A1E;--color-bone:#F3F3F3;--color-mute:#A0A3A8;--color-amber:#D6A34A;--color-olive:#5E6445;
+--font-display:"Barlow Condensed","Arial Narrow",Impact,sans-serif;--font-body:"Source Sans 3",system-ui,sans-serif}
+html{scroll-behavior:smooth;background:#101114;color:#F3F3F3;font-family:var(--font-body)}
+@keyframes drift{from{transform:scale(1.08)}to{transform:scale(1)}}
+.drift{animation:drift 2.4s cubic-bezier(.2,.7,.2,1) both}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}

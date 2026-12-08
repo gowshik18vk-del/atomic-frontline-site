@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import {initializeApp} from 'firebase/app';import {getAuth} from 'firebase/auth';
 import {getFirestore,collection,doc,onSnapshot} from 'firebase/firestore';import {useEffect,useState} from 'react';
+import {GITHUB} from './config';
 const e=import.meta.env;
 const app=e.VITE_FB_API_KEY?initializeApp({apiKey:e.VITE_FB_API_KEY,authDomain:e.VITE_FB_AUTH_DOMAIN,projectId:e.VITE_FB_PROJECT_ID,storageBucket:e.VITE_FB_STORAGE_BUCKET,appId:e.VITE_FB_APP_ID}):null;
 export const fb=app?{auth:getAuth(app),db:getFirestore(app)}:null;
@@ -27,3 +28,19 @@ export async function checkAsset(link:string){
   const a=j.assets.find(x=>x.name===decodeURIComponent(file));
   if(!a)throw new Error('That file is not attached to the release.');
   return{name:a.name,size:a.size,url:a.browser_download_url}}
+
+type Gh={tag_name:string;draft:boolean;body:string|null;published_at:string|null;assets:{id:number;name:string;size:number;browser_download_url:string}[]};
+const kind=(n:string):Platform|null=>/\.apk$/i.test(n)?'android':/\.exe$/i.test(n)?(/portable/i.test(n)?'pc-portable':/setup|install/i.test(n)?'pc-setup':null):null;
+const CK='af-gh-releases';
+const readCache=():Release[]|null=>{try{const c=JSON.parse(localStorage.getItem(CK)||'null');return c&&Date.now()-c.t<6e5?c.d:null}catch{return null}};
+/** Real builds read live from the repo's published GitHub Releases. Null while loading. */
+export function useGithubReleases():Release[]|null{
+  const[d,setD]=useState<Release[]|null>(readCache);
+  useEffect(()=>{if(d)return;let live=true;
+    fetch(`https://api.github.com/repos/${GITHUB.owner}/${GITHUB.repo}/releases?per_page=30`,{headers:{Accept:'application/vnd.github+json'}})
+      .then(r=>r.ok?r.json():Promise.reject(new Error('gh')))
+      .then((j:Gh[])=>{const out:Release[]=[];for(const r of j){if(r.draft)continue;for(const a of r.assets){const p=kind(a.name);if(p)out.push({id:'gh-'+a.id,platform:p,version:r.tag_name.replace(/^v/i,''),date:(r.published_at||'').slice(0,10),notes:r.body||'',requirements:'',fileName:a.name,size:a.size,url:a.browser_download_url,path:''})}}
+        try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),d:out}))}catch{}if(live)setD(out)})
+      .catch(()=>{if(live)setD([])});
+    return()=>{live=false}},[]);
+  return d}

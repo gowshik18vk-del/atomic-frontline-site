@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {fb,useCol,useContent,latest,lines,fmtSize,fmtDate,PLATFORM_LABEL} from './lib';
+import {useGithubReleases,useCol,useContent,latest,lines,fmtSize,fmtDate,PLATFORM_LABEL} from './lib';
 import type {Release,Media,Content} from './lib';
 import Admin from './Admin';
 
@@ -117,7 +117,8 @@ function Download({rs}:{rs:Release[]}){
 }
 
 function Updates({hist,embedded}:{hist:Release[];embedded?:boolean}){
-  const body=<div className="divide-y divide-bone/10">{hist.length?hist.map(r=><article key={r.id} className="py-8 grid md:grid-cols-12 gap-4"><div className="md:col-span-3"><p className="font-display uppercase text-3xl text-amber">{r.version}</p><p className="text-mute">{fmtDate(r.date)}</p><p className="text-mute text-sm">{PLATFORM_LABEL[r.platform]}</p></div><p className="md:col-span-8 whitespace-pre-line text-bone/85">{r.notes||'No release notes provided.'}</p></article>):<Empty>No versions have been published yet.</Empty>}</div>;
+  const groups=Object.values(hist.reduce((m,r)=>{const k=r.version+'|'+r.date;(m[k]??=[]).push(r);return m},{} as Record<string,Release[]>));
+  const body=<div className="divide-y divide-bone/10">{groups.length?groups.map(g=><article key={g[0].id} className="py-8 grid md:grid-cols-12 gap-4"><div className="md:col-span-3"><p className="font-display uppercase text-3xl text-amber">{g[0].version}</p><p className="text-mute">{g[0].date?fmtDate(g[0].date):''}</p><p className="text-mute text-sm">{g.map(x=>PLATFORM_LABEL[x.platform]).join(' · ')}</p></div><p className="md:col-span-8 whitespace-pre-line text-bone/85">{g.find(x=>x.notes)?.notes||'No release notes provided.'}</p></article>):<Empty>No versions have been published yet.</Empty>}</div>;
   return embedded?<section className="mt-28"><h2 className={h2+' mb-8'}>Version history</h2>{body}</section>:<Page title="Updates">{body}</Page>;
 }
 
@@ -127,10 +128,10 @@ function Text({title,text,empty}:{title:string;text?:string;empty:string}){
 
 export default function App(){
   const [route,setRoute]=useState(location.hash.slice(1)||'/');const [solid,setSolid]=useState(false);
-  const c=useContent(),rs=useCol<Release>('releases'),media=useCol<Media>('media');
+  const c=useContent(),rs=useCol<Release>('releases'),media=useCol<Media>('media'),gh=useGithubReleases();
   useEffect(()=>{const h=()=>{setRoute(location.hash.slice(1)||'/');scrollTo(0,0)};const s=()=>setSolid(scrollY>40);addEventListener('hashchange',h);addEventListener('scroll',s,{passive:true});return()=>{removeEventListener('hashchange',h);removeEventListener('scroll',s)}},[]);
   useEffect(()=>{document.title=(NAV.find(n=>n[0]===route)?.[1]||'Admin')+' | Atomic Frontline'},[route]);
-  const R=rs||[],M=media||[];
+  const R=[...(rs||[]),...(gh||[])].filter((r,i,a)=>a.findIndex(x=>x.url===r.url)===i),M=media||[],loading=rs===null||gh===null;
   const feats=lines(c.features);
   return <div className="min-h-screen"><a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-amber focus:text-ink focus:p-3">Skip to content</a>
     <Nav route={route} solid={solid}/><div id="main">
@@ -138,8 +139,8 @@ export default function App(){
     {route==='/about'&&<Text title="About the game" text={c.about} empty="The game overview has not been published yet."/>}
     {route==='/features'&&<Page title="Features">{feats.length?<div className="divide-y divide-bone/10">{feats.map(([t,d,s])=><div key={t} className="py-8 grid md:grid-cols-12 gap-4"><h3 className="md:col-span-4 font-display uppercase text-4xl">{t}</h3><p className="md:col-span-7 text-bone/85 text-lg">{d}{s?.toLowerCase()==='planned'&&<span className="block mt-2 text-amber font-display uppercase tracking-wider">Coming soon</span>}</p></div>)}</div>:<Empty>No features have been published yet.</Empty>}</Page>}
     {route==='/media'&&<Gallery media={M}/>}
-    {route==='/updates'&&(rs===null?<Page title="Updates"><p className="text-mute">Loading…</p></Page>:<Updates hist={[...R].sort((a,b)=>b.date.localeCompare(a.date))}/>)}
-    {route==='/download'&&(rs===null?<Page title="Download centre"><p className="text-mute">Loading…</p></Page>:<Download rs={R}/>)}
+    {route==='/updates'&&(loading?<Page title="Updates"><p className="text-mute">Loading…</p></Page>:<Updates hist={[...R].sort((a,b)=>b.date.localeCompare(a.date))}/>)}
+    {route==='/download'&&(loading?<Page title="Download centre"><p className="text-mute">Loading…</p></Page>:<Download rs={R}/>)}
     {route==='/admin'&&<Admin rs={R} media={M} c={c}/>}
     {!NAV.some(n=>n[0]===route)&&route!=='/admin'&&<Page title="Not found"><p className="text-mute mb-6">That page does not exist.</p><a href="#/" className={primary}>Back to home</a></Page>}
     </div><Footer c={c} rs={R}/></div>;

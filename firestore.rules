@@ -1,8 +1,19 @@
 rules_version = '2';
+// BEFORE PUBLISHING (in the Firebase console only, never commit real values to GitHub):
+//   1. Replace OWNER_EMAIL@gmail.com with your Google account email.
+//   2. Replace ADMIN_CODE with your private admin code.
+// Left as-is, nobody can administer the site (safe default).
 service cloud.firestore { match /databases/{db}/documents {
-  function isAdmin() { return request.auth != null && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
+  function owner() { return request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == 'OWNER_EMAIL@gmail.com'; }
+  function isAdmin() { return owner() && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
   match /releases/{id} { allow read: if true; allow write: if isAdmin(); }
   match /media/{id}    { allow read: if true; allow write: if isAdmin(); }
   match /site/{id}     { allow read: if true; allow write: if isAdmin(); }
-  match /admins/{uid}  { allow read: if request.auth != null && request.auth.uid == uid; allow write: if false; }
+  match /admins/{uid} {
+    allow read: if owner() && request.auth.uid == uid;
+    allow create, update: if owner() && request.auth.uid == uid
+      && request.resource.data.keys().hasOnly(['code','email'])
+      && request.resource.data.code == 'ADMIN_CODE';
+    allow delete: if false;
+  }
 }}

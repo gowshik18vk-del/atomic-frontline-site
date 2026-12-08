@@ -22,11 +22,12 @@ function Nav({route,solid}:{route:string;solid:boolean}){
   const bg=solid||open||route!=='/'?'bg-ink':'bg-transparent';
   return <header className={`fixed top-0 inset-x-0 z-40 transition-colors duration-300 ${bg}`}>
     <div className="mx-auto max-w-7xl px-5 h-20 flex items-center justify-between">
-      <a href="#/" className="flex items-center gap-3" aria-label="Atomic Frontline home"><img src="/brand/logo-256.webp" alt="" className="size-11 object-cover object-[50%_30%]"/><span className="font-display font-bold uppercase tracking-widest text-xl">Atomic Frontline</span></a>
+      <a href="#/" className="flex items-center gap-3" aria-label="Atomic Frontline home"><img src="/brand/logo-256.webp" alt="" className="size-11 object-cover object-[50%_30%]"/><span className="font-display font-bold uppercase tracking-widest text-xl whitespace-nowrap max-[479px]:sr-only">Atomic Frontline</span></a>
       <nav className="hidden lg:flex items-center gap-8" aria-label="Main">
         {NAV.slice(0,-1).map(([p,l])=><a key={p} href={'#'+p} aria-current={route===p?'page':undefined} className={`font-display uppercase tracking-wider text-lg py-2 border-b-2 transition-colors ${route===p?'border-amber text-bone':'border-transparent text-mute hover:text-bone'}`}>{l}</a>)}
         <a href="#/download" className={primary+' !h-10 !px-5 !text-base'}>Download</a>
       </nav>
+      <a href="#/download" className={primary+' lg:hidden !h-10 !px-4 !text-base ml-auto mr-3'}>Download</a>
       <button className="lg:hidden size-11 grid place-items-center" aria-expanded={open} aria-label="Menu" onClick={()=>setOpen(!open)}>
         <span className="block w-6 space-y-1.5"><i className="block h-0.5 bg-bone"/><i className="block h-0.5 bg-bone"/><i className="block h-0.5 bg-bone"/></span></button>
     </div>
@@ -52,7 +53,7 @@ function Home({c,rs,media}:{c:Content;rs:Release[];media:Media[]}){
   const newest=[...rs].sort((a,b)=>b.date.localeCompare(a.date))[0];
   return <>
     <section className="relative min-h-[100svh] overflow-hidden flex items-end">
-      <img src={c.heroUrl||'/brand/key-visual.webp'} alt="Soldier in Atomic Frontline armour" fetchPriority="high" className="drift absolute right-0 top-0 h-full w-full lg:w-[62%] object-cover object-[60%_30%]"/>
+      <img src={c.heroUrl||'/brand/key-visual.webp'} alt="Soldier in Atomic Frontline armour" fetchPriority="high" className="drift absolute right-0 top-0 h-full w-full lg:w-[62%] object-cover object-[60%_30%] lg:[mask-image:linear-gradient(to_right,transparent,#000_30%)]"/>
       <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/70 to-transparent lg:via-ink/40"/><div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-ink to-transparent"/>
       <div className="relative mx-auto max-w-7xl w-full px-5 pb-20 lg:pb-28">
         <h1 className="font-display font-bold uppercase leading-[.85] text-[22vw] sm:text-[15vw] lg:text-[10rem]">Atomic<br/>Frontline</h1>
@@ -91,11 +92,11 @@ function Gallery({media}:{media:Media[]}){
     {cur&&<div role="dialog" aria-modal="true" aria-label="Media viewer" className="fixed inset-0 z-50 bg-ink/95 grid place-items-center p-4" onClick={()=>setI(null)}>
       <div onClick={e=>e.stopPropagation()} className="max-w-6xl w-full">{cur.type==='video'?<video src={cur.url} controls autoPlay className="w-full max-h-[80vh]"/>:<img key={cur.id} src={cur.url} alt={cur.caption} className="w-full max-h-[80vh] object-contain"/>}
         <p className="mt-3 text-mute">{cur.caption}{cur.type==='promo'&&' (promotional artwork, not gameplay)'}</p></div>
-      <button className={ghost+' absolute top-4 right-4 !h-10 !px-4'} onClick={()=>setI(null)}>Close</button></div>}</Page>;
+      <button autoFocus className={ghost+' absolute top-4 right-4 !h-10 !px-4'} onClick={()=>setI(null)}>Close</button></div>}</Page>;
 }
 
 function Page({title,children}:{title:string;children:React.ReactNode}){
-  return <main className="mx-auto max-w-7xl px-5 pt-36"><h1 className="font-display font-bold uppercase leading-[.85] text-7xl md:text-9xl mb-14">{title}</h1>{children}</main>;
+  return <main className="mx-auto max-w-7xl px-5 pt-36"><h1 className="font-display font-bold uppercase leading-[.85] text-5xl sm:text-7xl md:text-9xl mb-10 md:mb-14 break-words">{title}</h1>{children}</main>;
 }
 
 function Build({r,p,label}:{r?:Release;p:string;label:string}){
@@ -137,9 +138,9 @@ export default function App(){
     {route==='/about'&&<Text title="About the game" text={c.about} empty="The game overview has not been published yet."/>}
     {route==='/features'&&<Page title="Features">{feats.length?<div className="divide-y divide-bone/10">{feats.map(([t,d,s])=><div key={t} className="py-8 grid md:grid-cols-12 gap-4"><h3 className="md:col-span-4 font-display uppercase text-4xl">{t}</h3><p className="md:col-span-7 text-bone/85 text-lg">{d}{s?.toLowerCase()==='planned'&&<span className="block mt-2 text-amber font-display uppercase tracking-wider">Coming soon</span>}</p></div>)}</div>:<Empty>No features have been published yet.</Empty>}</Page>}
     {route==='/media'&&<Gallery media={M}/>}
-    {route==='/updates'&&<Updates hist={[...R].sort((a,b)=>b.date.localeCompare(a.date))}/>}
-    {route==='/download'&&<Download rs={R}/>}
+    {route==='/updates'&&(rs===null?<Page title="Updates"><p className="text-mute">Loading…</p></Page>:<Updates hist={[...R].sort((a,b)=>b.date.localeCompare(a.date))}/>)}
+    {route==='/download'&&(rs===null?<Page title="Download centre"><p className="text-mute">Loading…</p></Page>:<Download rs={R}/>)}
     {route==='/admin'&&<Admin rs={R} media={M} c={c}/>}
-    {!fb&&route!=='/admin'&&route!=='/'&&null}
+    {!NAV.some(n=>n[0]===route)&&route!=='/admin'&&<Page title="Not found"><p className="text-mute mb-6">That page does not exist.</p><a href="#/" className={primary}>Back to home</a></Page>}
     </div><Footer c={c} rs={R}/></div>;
 }

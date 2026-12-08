@@ -1,5 +1,5 @@
-import {useEffect,useState} from 'react';import type {FormEvent,ReactNode} from 'react';
-import {signInWithEmailAndPassword,signOut,onAuthStateChanged} from 'firebase/auth';import type {User} from 'firebase/auth';
+import {useEffect,useRef,useState} from 'react';import type {FormEvent,ReactNode} from 'react';
+import {signInWithPopup,GoogleAuthProvider,signOut,onAuthStateChanged} from 'firebase/auth';import type {User} from 'firebase/auth';
 import {addDoc,collection,deleteDoc,doc,getDoc,setDoc} from 'firebase/firestore';
 import {fb,PLATFORM_LABEL,fmtSize,checkAsset} from './lib';import type {Release,Media,Content,Platform} from './lib';
 import {primary,off} from './App';
@@ -54,14 +54,20 @@ function ContentForm({c}:{c:Content}){
 
 export default function Admin({rs,media,c}:{rs:Release[];media:Media[];c:Content}){
   const [u,setU]=useState<User|null|undefined>(undefined);const [ok,setOk]=useState<boolean|null>(null);const [err,setErr]=useState('');
-  useEffect(()=>fb?onAuthStateChanged(fb.auth,async x=>{setU(x);setOk(null);if(x){try{setOk((await getDoc(doc(fb!.db,'admins',x.uid))).exists())}catch{setOk(false)}}}):undefined,[]);
+  const claim=useRef(false);const [code,setCode]=useState('');
+  useEffect(()=>fb?onAuthStateChanged(fb.auth,async x=>{setU(x);setOk(null);if(claim.current)return;if(x){try{setOk((await getDoc(doc(fb!.db,'admins',x.uid))).exists())}catch{setOk(false)}}}):undefined,[]);
+  async function google(){setErr('');if(!code.trim()){setErr('Enter the admin code first.');return}claim.current=true;
+    try{const r=await signInWithPopup(fb!.auth,new GoogleAuthProvider());
+      try{await setDoc(doc(fb!.db,'admins',r.user.uid),{code:code.trim(),email:r.user.email});setOk(true)}
+      catch{await signOut(fb!.auth);setErr('Access denied. The admin code is wrong or this Google account is not allowed.')}
+    }catch{setErr('Google sign-in was cancelled or failed.')}claim.current=false}
   const wrap=(n:ReactNode)=><main className="mx-auto max-w-7xl px-5 pt-36"><h1 className="font-display font-bold uppercase text-7xl mb-12">Admin</h1>{n}</main>;
   if(!fb)return wrap(<p className="bg-panel p-8 max-w-xl text-mute">The backend is not configured. Copy .env.example to .env, fill in your Firebase values and restart.</p>);
   if(u===undefined)return wrap(<p className="text-mute">Checking sign-in…</p>);
-  if(!u)return wrap(<form className="max-w-sm" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);setErr('');try{await signInWithEmailAndPassword(fb!.auth,String(f.get('e')),String(f.get('p')))}catch{setErr('Sign-in failed. Check your email and password.')}}}>
-    <F l="Email"><input name="e" type="email" required className={inp}/></F><F l="Password"><input name="p" type="password" required className={inp}/></F><button className={primary}>Sign in</button><p className="mt-3 text-amber" role="alert">{err}</p></form>);
+  if(!u)return wrap(<div className="max-w-sm"><F l="Admin code"><input type="password" autoComplete="off" value={code} onChange={e=>setCode(e.target.value)} className={inp}/></F>
+    <button className={primary+' w-full'} onClick={google}>Sign in with Google</button><p className="mt-3 text-amber" role="alert">{err}</p></div>);
   if(ok===null)return wrap(<p className="text-mute">Checking permissions…</p>);
-  if(!ok)return wrap(<div><p className="text-mute mb-4">{u.email} is signed in but is not an administrator. Add this account’s UID to the admins collection in Firestore.</p><button className={primary} onClick={()=>signOut(fb!.auth)}>Sign out</button></div>);
+  if(!ok)return wrap(<div><p className="text-mute mb-4">{u.email} is signed in but is not allowed to manage this site.</p><button className={primary} onClick={()=>signOut(fb!.auth)}>Sign out</button></div>);
   const delR=async(r:Release)=>{if(confirm(`Delete ${PLATFORM_LABEL[r.platform]} ${r.version} from the site? The file stays on GitHub.`)){await deleteDoc(doc(fb!.db,'releases',r.id))}};
   const delM=async(m:Media)=>{if(confirm('Delete this media item?')){await deleteDoc(doc(fb!.db,'media',m.id))}};
   return wrap(<div className="grid lg:grid-cols-3 gap-16"><div><ReleaseForm/></div><div><MediaForm/></div><div><ContentForm c={c}/></div>

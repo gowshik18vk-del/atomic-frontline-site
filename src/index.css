@@ -5,3 +5,4 @@ html{scroll-behavior:smooth;background:#101114;color:#F3F3F3;font-family:var(--f
 @keyframes drift{from{transform:scale(1.08)}to{transform:scale(1)}}
 .drift{animation:drift 2.4s cubic-bezier(.2,.7,.2,1) both}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{overflow-x:clip}
